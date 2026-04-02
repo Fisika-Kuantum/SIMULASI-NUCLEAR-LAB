@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <title>Quantum Nuclear Lab</title>
+    <style>
+        body { margin: 0; background: #010206; font-family: 'Segoe UI', sans-serif; overflow: hidden; color: white; }
+        #ui-container { position: fixed; top: 20px; left: 20px; z-index: 100; width: 360px; pointer-events: none; }
+        #ui-container * { pointer-events: auto; }
+        
+        .glass-panel {
+            background: rgba(10, 20, 40, 0.92); backdrop-filter: blur(15px);
+            padding: 20px; border-radius: 15px; border: 1px solid rgba(0, 242, 255, 0.2);
+            box-shadow: 0 0 40px rgba(0,0,0,0.6); max-height: 90vh; overflow-y: auto;
+        }
+
+        h1 { font-size: 18px; color: #00f2ff; margin: 0 0 15px; text-align: center; letter-spacing: 2px; border-bottom: 1px solid #333; padding-bottom: 10px; }
+
+        .mode-selector { display: flex; gap: 8px; margin-bottom: 15px; }
+        .tab-btn { flex: 1; padding: 10px; font-size: 12px; background: #111; color: #888; border: 1px solid #333; cursor: pointer; border-radius: 6px; font-weight: bold; transition: 0.3s; }
+        .tab-btn.active { background: rgba(0, 242, 255, 0.2); color: #00f2ff; border-color: #00f2ff; box-shadow: 0 0 10px rgba(0, 242, 255, 0.3); }
+
+        .control-section { display: flex; flex-direction: column; gap: 10px; }
+        .desc { font-size: 11px; color: #aaa; margin: 0; font-style: italic; }
+
+        .primary-btn { padding: 12px; border: none; color: white; font-weight: bold; border-radius: 6px; cursor: pointer; }
+        #btn-fire { background: linear-gradient(to bottom, #0077ff, #0055ff); }
+        .fusion-btn { background: linear-gradient(to bottom, #ff7700, #ff4400); }
+        .secondary-btn { padding: 8px; background: #222; border: 1px solid #444; color: #ccc; border-radius: 6px; cursor: pointer; font-size: 11px; margin-top: 5px; }
+
+        .auto-controls { display: flex; gap: 5px; }
+        .play-btn { background: #28a745; flex: 1; }
+        .stop-btn { background: #dc3545; flex: 1; }
+
+        /* Legenda Warna */
+        .legend-panel {
+            margin-top: 15px; padding: 10px; background: rgba(255,255,255,0.05); border-radius: 8px; font-size: 11px;
+        }
+        .legend-item { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+        .dot { width: 12px; height: 12px; border-radius: 50%; }
+
+        .energy-display { 
+            margin-top: 15px; padding: 15px; background: rgba(255, 204, 0, 0.1); 
+            border: 1px solid rgba(255, 204, 0, 0.3); border-radius: 10px;
+        }
+        .energy-label { font-size: 11px; color: #ffcc00; text-transform: uppercase; letter-spacing: 1px; }
+        .energy-val { font-size: 22px; font-weight: bold; color: #fff; margin: 4px 0; }
+        .mass-val { color: #ff5555; font-family: monospace; font-size: 13px; }
+
+        .status-box { font-size: 12px; color: #00ff88; margin-top: 5px; font-family: monospace; }
+        .hidden { display: none; }
+
+        .aim-controls { background: rgba(0,0,0,0.3); padding: 10px; border-radius: 8px; }
+        input[type=range] { width: 100%; cursor: pointer; margin-top: 5px; }
+
+        .science-note { margin-top: 15px; font-size: 11px; color: #888; border-top: 1px solid #333; padding-top: 10px; line-height: 1.4; }
+        .science-note b { color: #ffcc00; }
+    </style>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+</head>
+<body>
+    <div id="ui-container">
+        <div class="glass-panel">
+            <h1>NUCLEAR LAB</h1>
+            
+            <div class="mode-selector">
+                <button id="nav-fisi" class="tab-btn active">MODE FISI</button>
+                <button id="nav-fusi" class="tab-btn">MODE FUSI</button>
+            </div>
+
+            <div id="panel-fisi" class="control-section">
+                <div class="aim-controls">
+                    <p class="desc">Launcher (X): <span id="aim-val">0</span></p>
+                    <input type="range" id="aim-slider" min="-35" max="35" value="0" step="0.5">
+                </div>
+                <button id="btn-fire" class="primary-btn">🔫 TEMBAK NEUTRON</button>
+                <div class="auto-controls">
+                    <button id="btn-play" class="primary-btn play-btn">▶ AUTO PLAY</button>
+                    <button id="btn-stop" class="primary-btn stop-btn">⏹ STOP</button>
+                </div>
+                
+                <div class="legend-panel">
+                    <div class="legend-item"><div class="dot" style="background:#ff3333"></div> <b>Proton</b> (Inti Uranium)</div>
+                    <div class="legend-item"><div class="dot" style="background:#3388ff"></div> <b>Neutron</b> (Pemicu Fisi)</div>
+                    <div class="legend-item"><div class="dot" style="background:#ffffff; box-shadow: 0 0 5px #fff"></div> <b>Neutron Lepas</b> (Hasil Fisi)</div>
+                </div>
+
+                <button id="reset-fisi" class="secondary-btn">RESET REAKTOR</button>
+            </div>
+
+            <div id="panel-fusi" class="control-section hidden">
+                <p class="desc">Kekekalan Partikel: D + T → He + n</p>
+                <button id="btn-heat" class="primary-btn fusion-btn">🔥 HEATING (PLASMA)</button>
+                
+                <div class="legend-panel">
+                    <div class="legend-item"><div class="dot" style="background:#ff3333"></div> <b>D/T</b> (Deuterium/Tritium)</div>
+                    <div class="legend-item"><div class="dot" style="background:#ffcc00"></div> <b>Helium</b> (Produk Fusi)</div>
+                    <div class="legend-item"><div class="dot" style="background:#ffffff; box-shadow: 0 0 8px #00ffff"></div> <b>Neutron Cepat</b> (Energi Tinggi)</div>
+                </div>
+
+                <button id="reset-fusi" class="secondary-btn">RESET PLASMA</button>
+                <div class="status-box">Suhu: <span id="temp-val">10</span> MK</div>
+            </div>
+
+            <div class="energy-display">
+                <div class="energy-label">Massa Hilang (Δm):</div>
+                <div class="mass-val"><span id="mass-defect">0.00000</span> u</div>
+                <div style="margin-top: 8px;" class="energy-label">Energi Terlepas (E=mc²):</div>
+                <div class="energy-val"><span id="energy-total">0</span> <small>MeV</small></div>
+            </div>
+
+            <div class="science-note" id="science-text"></div>
+        </div>
+    </div>
+    <div id="canvas-holder"></div>
+
+    <script>
+        // --- KONSTANTA & DATA ---
+        const C_LIGHT = 299792458; 
+        const U_TO_KG = 1.660539e-27; 
+        const JOULE_TO_MEV = 6.242e12;
+        const MASS = { D: 2.014, T: 3.016, HE4: 4.002, N: 1.008, U235: 235.04 };
+        const COLORS = { proton: 0xff3333, neutron: 0x3388ff, energy: 0xffaa00, helium: 0xffcc00, bg: 0x010206 };
+
+        let scene, camera, renderer, controls, clock;
+        let mode = 'fisi', atoms = [], neutrons = [], particles = [];
+        let totalEnergy = 0, totalMassDefect = 0, plasmaTemp = 10;
+        let launcherMesh, aimX = 0, autoInterval = null;
+
+        function init() {
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(COLORS.bg);
+            camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(0, 70, 130);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            document.getElementById('canvas-holder').appendChild(renderer.domElement);
+
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+
+            scene.add(new THREE.AmbientLight(0xffffff, 0.4));
+            const light = new THREE.PointLight(0xffffff, 1.2);
+            light.position.set(30, 60, 40);
+            scene.add(light);
+
+            const launcherGeo = new THREE.CylinderGeometry(1.5, 2, 8, 16);
+            launcherMesh = new THREE.Mesh(launcherGeo, new THREE.MeshPhongMaterial({color: 0x444444}));
+            launcherMesh.rotation.x = Math.PI / 2;
+            launcherMesh.position.set(0, 0, 90);
+            scene.add(launcherMesh);
+
+            const cage = new THREE.Mesh(
+                new THREE.SphereGeometry(65, 32, 32),
+                new THREE.MeshBasicMaterial({ color: 0x00f2ff, wireframe: true, transparent: true, opacity: 0.05 })
+            );
+            scene.add(cage);
+
+            clock = new THREE.Clock();
+            setupFisi();
+            animate();
+        }
+
+        function createNucleus(type, subType = '') {
+            const group = new THREE.Group();
+            let p = 1, n = 1, color = COLORS.proton;
+            
+            if(subType === 'T') n = 2;
+            if(type === 'helium') { p = 2; n = 2; color = COLORS.helium; }
+            if(type === 'target') { p = 10; n = 12; }
+
+            for(let i=0; i<(p+n); i++) {
+                const mesh = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.8, 8, 8),
+                    new THREE.MeshPhongMaterial({ color: i < p ? color : COLORS.neutron })
+                );
+                mesh.position.set(Math.random()-0.5, Math.random()-0.5, Math.random()-0.5).normalize().multiplyScalar(1.5);
+                group.add(mesh);
+            }
+            
+            group.userData = { 
+                type, subType, 
+                vel: new THREE.Vector3((Math.random()-0.5)*2, (Math.random()-0.5)*2, (Math.random()-0.5)*2),
+                phase: 'stable', deform: 0
+            };
+            return group;
+        }
+
+        function spawnNeutron(pos, vel, isFast = false) {
+            const n = new THREE.Mesh(new THREE.SphereGeometry(0.6, 8, 8), new THREE.MeshPhongMaterial({color: 0xffffff, emissive: isFast ? 0x00ffff : 0x000000}));
+            n.position.copy(pos);
+            n.userData = { vel: vel.clone(), isFast };
+            neutrons.push(n);
+            scene.add(n);
+        }
+
+        function triggerFission(atom) {
+            if (atom.userData.phase !== 'stable') return;
+            atom.userData.phase = 'excited';
+
+            setTimeout(() => {
+                atom.userData.phase = 'deforming';
+                setTimeout(() => {
+                    const pos = atom.position.clone();
+                    const dm = 0.18608; 
+                    totalMassDefect += dm;
+                    totalEnergy += (dm * U_TO_KG * Math.pow(C_LIGHT, 2)) * JOULE_TO_MEV;
+                    updateUI();
+
+                    spawnBurst(pos);
+                    for(let i=0; i<2; i++) {
+                        const frag = createNucleus('fragment');
+                        frag.position.copy(pos);
+                        frag.userData.vel = new THREE.Vector3(i === 0 ? 0.8 : -0.8, (Math.random()-0.5), (Math.random()-0.5));
+                        atoms.push(frag); scene.add(frag);
+                    }
+                    for(let j=0; j<3; j++) spawnNeutron(pos, new THREE.Vector3(Math.random()-0.5, Math.random()-0.5, Math.random()-0.5).normalize().multiplyScalar(1.5));
+                    
+                    scene.remove(atom);
+                    atoms = atoms.filter(a => a !== atom);
+                }, 600);
+            }, 300);
+        }
+
+        function handleFusion(a, b, idxA, idxB) {
+            const pos = a.position.clone();
+            totalMassDefect += 0.0188;
+            totalEnergy += 17.6;
+            plasmaTemp += 10;
+            updateUI();
+
+            spawnBurst(pos);
+            const he = createNucleus('helium');
+            he.position.copy(pos);
+            he.userData.vel = a.userData.vel.clone().add(b.userData.vel).multiplyScalar(0.2);
+            atoms.push(he); scene.add(he);
+
+            spawnNeutron(pos, new THREE.Vector3(Math.random()-0.5, Math.random()-0.5, Math.random()-0.5).normalize().multiplyScalar(4.5), true);
+
+            scene.remove(a); scene.remove(b);
+            atoms.splice(Math.max(idxA, idxB), 1);
+            atoms.splice(Math.min(idxA, idxB), 1);
+        }
+
+        function spawnBurst(pos) {
+            for(let i=0; i<30; i++) {
+                const p = new THREE.Mesh(new THREE.SphereGeometry(0.25), new THREE.MeshBasicMaterial({color: COLORS.energy, transparent: true}));
+                p.position.copy(pos);
+                const v = new THREE.Vector3(Math.random()-0.5, Math.random()-0.5, Math.random()-0.5).normalize().multiplyScalar(2.5);
+                particles.push({ mesh: p, vel: v, life: 1.0 });
+                scene.add(p);
+            }
+        }
+
+        function setupFisi() {
+            clearSim(); mode = 'fisi';
+            launcherMesh.visible = true;
+            document.getElementById('panel-fisi').classList.remove('hidden');
+            document.getElementById('panel-fusi').classList.add('hidden');
+            document.getElementById('nav-fisi').classList.add('active');
+            document.getElementById('nav-fusi').classList.remove('active');
+            document.getElementById('science-text').innerHTML = `<b>Legenda Fisi:</b> Neutron biru memicu pembelahan inti merah. Massa hilang <b>0,186u</b> menjadi energi kinetik.`;
+
+            for(let i=0; i<12; i++) {
+                const a = createNucleus('target');
+                a.position.set((Math.random()-0.5)*80, (Math.random()-0.5)*50, (Math.random()-0.5)*30);
+                atoms.push(a); scene.add(a);
+            }
+        }
+
+function setupFusi() {
+    clearSim(); mode = 'fusi';
+    launcherMesh.visible = false;
+    document.getElementById('panel-fusi').classList.remove('hidden');
+    document.getElementById('panel-fisi').classList.add('hidden');
+    document.getElementById('nav-fusi').classList.add('active');
+    document.getElementById('nav-fisi').classList.remove('active');
+    
+    // Set suhu awal ke 13 MK
+    plasmaTemp = 13; 
+    updateUI();
+
+    document.getElementById('science-text').innerHTML = `<b>Mekanisme Fusi:</b> Partikel bergerak pada 13 MK namun belum memiliki energi cukup untuk fusi. Klik <b>Heating</b> untuk menembus Barrier Coulomb.`;
+    
+    for(let i=0; i<40; i++) {
+        const sub = Math.random() > 0.5 ? 'D' : 'T';
+        const a = createNucleus('plasma', sub);
+        a.position.set((Math.random()-0.5)*70, (Math.random()-0.5)*70, (Math.random()-0.5)*70);
+        atoms.push(a); scene.add(a);
+    }
+}
+
+        function clearSim() {
+            if(autoInterval) { clearInterval(autoInterval); autoInterval = null; }
+            atoms.forEach(a => scene.remove(a));
+            neutrons.forEach(n => scene.remove(n));
+            particles.forEach(p => scene.remove(p.mesh));
+            atoms = []; neutrons = []; particles = []; totalEnergy = 0; totalMassDefect = 0; plasmaTemp = 10;
+            updateUI();
+        }
+
+        function updateUI() {
+            document.getElementById('energy-total').innerText = Math.floor(totalEnergy);
+            document.getElementById('mass-defect').innerText = totalMassDefect.toFixed(5);
+            document.getElementById('temp-val').innerText = Math.floor(plasmaTemp);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const dt = clock.getDelta();
+
+            atoms.forEach((a, i) => {
+    if(mode === 'fusi' && a.userData.type === 'plasma') {
+        // Mengatur multiplier kecepatan: 
+        // Saat 13 MK, multiplier sekitar 11.3 (terlihat aktif tapi stabil)
+        // Saat dipanaskan (>50 MK), multiplier akan melonjak naik
+        const speedMultiplier = 10 + (plasmaTemp / 10); 
+        a.position.add(a.userData.vel.clone().multiplyScalar(dt * speedMultiplier));
+    } else {
+        a.position.add(a.userData.vel.clone().multiplyScalar(dt * 10));
+    }
+    
+    if(a.position.length() > 65) a.userData.vel.multiplyScalar(-1);
+
+    for(let j=i+1; j<atoms.length; j++) {
+        let b = atoms[j];
+        let dist = a.position.distanceTo(b.position);
+        if(dist < 5) {
+            // SYARAT REAKSI: Hanya aktif jika suhu di atas 50 MK
+            if(mode === 'fusi' && plasmaTemp >= 50 && a.userData.subType !== b.userData.subType && a.userData.subType !== '') {
+                if(Math.random() < 0.12) { 
+                    handleFusion(a, b, i, j); 
+                    return; 
+                }
+            }
+            
+            // Efek pantulan fisik biasa (selalu ada)
+            let push = new THREE.Vector3().subVectors(a.position, b.position).normalize();
+            a.userData.vel.add(push.multiplyScalar(0.1));
+            b.userData.vel.sub(push.multiplyScalar(0.1));
+        }
+    }
+            });
+
+            neutrons.forEach((n, i) => {
+                n.position.add(n.userData.vel.clone().multiplyScalar(dt * 25));
+                if(mode === 'fisi') {
+                    atoms.forEach(a => {
+                        if(a.userData.type === 'target' && n.position.distanceTo(a.position) < 5) {
+                            triggerFission(a); scene.remove(n); neutrons.splice(i, 1);
+                        }
+                    });
+                } else if(n.userData.isFast) {
+                    atoms.forEach(a => {
+                        if(n.position.distanceTo(a.position) < 4) {
+                            a.userData.vel.add(n.userData.vel.clone().multiplyScalar(0.1));
+                            plasmaTemp += 0.05;
+                        }
+                    });
+                }
+                if(n.position.length() > 180) { scene.remove(n); neutrons.splice(i, 1); }
+            });
+
+            particles.forEach((p, i) => {
+                p.mesh.position.add(p.vel); p.life -= 0.02; p.mesh.material.opacity = p.life;
+                if(p.life <= 0) { scene.remove(p.mesh); particles.splice(i, 1); }
+            });
+
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        window.onload = () => {
+            init();
+            document.getElementById('nav-fisi').onclick = setupFisi;
+            document.getElementById('nav-fusi').onclick = setupFusi;
+            document.getElementById('reset-fisi').onclick = setupFisi;
+            document.getElementById('reset-fusi').onclick = setupFusi;
+            document.getElementById('aim-slider').oninput = function() {
+                aimX = parseFloat(this.value);
+                document.getElementById('aim-val').innerText = aimX;
+                launcherMesh.position.x = aimX;
+            };
+            document.getElementById('btn-fire').onclick = () => spawnNeutron(new THREE.Vector3(aimX, 0, 90), new THREE.Vector3(0, 0, -4));
+            document.getElementById('btn-play').onclick = () => {
+                if(!autoInterval) autoInterval = setInterval(() => spawnNeutron(new THREE.Vector3(aimX, 0, 90), new THREE.Vector3(0, 0, -4)), 600);
+            };
+            document.getElementById('btn-stop').onclick = () => { clearInterval(autoInterval); autoInterval = null; };
+            document.getElementById('btn-heat').onclick = () => { plasmaTemp += 50; updateUI(); };
+        };
+    </script>
+</body>
+</html>
